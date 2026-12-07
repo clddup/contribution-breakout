@@ -16,7 +16,8 @@ function calendar(counts) {
 
 test('the action reads calendar data using a GraphQL login variable', async () => {
   const fixture = calendar([0, 1, 2]);
-  const body = { data: { user: { contributionsCollection: { contributionCalendar: fixture } } } };
+  const contributionCalendar = { weeks: fixture.weeks };
+  const body = { data: { user: { contributionsCollection: { contributionCalendar } } } };
   const mockRequest = async (url, options) => {
     assert.equal(url, 'https://api.github.com/graphql');
     assert.equal(options.headers.authorization, 'Bearer example');
@@ -26,10 +27,25 @@ test('the action reads calendar data using a GraphQL login variable', async () =
   assert.deepEqual(await fetchCalendar('octocat', 'example', mockRequest), fixture);
 });
 
-test('reject malformed and inconsistent calendar data', () => {
+test('generate both SVGs when GitHub reports a different aggregate total', async () => {
+  const fixture = calendar([0, 1, 2]);
+  const contributionCalendar = { ...fixture, totalContributions: 99 };
+  const request = async () => Response.json({ data: { user: { contributionsCollection: { contributionCalendar } } } });
+  const parsed = await fetchCalendar('octocat', 'example', request);
+  assert.deepEqual(parsed, fixture);
+
+  const game = simulate(parsed);
+  for (const theme of Object.keys(themes)) {
+    const image = renderSvg(game, theme);
+    const counts = [...image.matchAll(/class="brick" data-date="[^"]+" data-count="(\d+)"/g)]
+      .map(([, count]) => Number(count));
+    assert.deepEqual(counts, [1, 2]);
+  }
+});
+
+test('reject malformed calendar data', () => {
   assert.throws(() => parseCalendar(null), /calendar/);
   const fixture = calendar([1]);
-  assert.throws(() => parseCalendar({ ...fixture, totalContributions: 99 }), /does not match/);
   fixture.weeks[0].contributionDays[0].date = '"/><script>';
   assert.throws(() => parseCalendar(fixture), /Invalid contribution day/);
 });

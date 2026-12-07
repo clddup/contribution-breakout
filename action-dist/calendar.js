@@ -31,8 +31,7 @@ export function parseCalendar(value) {
         });
         return { contributionDays };
     });
-    if (totalContributions !== source?.totalContributions)
-        throw new Error('Contribution total does not match the calendar.');
+    // The animation only uses daily cells, so its total comes from those same cells.
     return { totalContributions, weeks: parsed };
 }
 export async function fetchCalendar(login, token, request = fetch) {
@@ -40,7 +39,6 @@ export async function fetchCalendar(login, token, request = fetch) {
     user(login: $login) {
       contributionsCollection {
         contributionCalendar {
-          totalContributions
           weeks { contributionDays { date weekday contributionCount contributionLevel } }
         }
       }
